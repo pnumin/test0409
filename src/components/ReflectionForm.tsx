@@ -11,33 +11,52 @@ export default function ReflectionForm() {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    
-    if (GOOGLE_SCRIPT_URL === "https://script.google.com/macros/s/AKfycbyEAaG0DK5bIfcHc_kT7aHnESmyKulxW5HcyEUfHgueOIHrXGhTgTeQgfmJlKo9XBSuTA/exec") {
-      alert("선생님 안내: 구글 앱스 스크립트 URL이 설정되지 않았습니다. [구글 시트 연동 방법]을 확인해주세요.");
-      return;
-    }
 
     setIsSubmitting(true);
     const form = e.currentTarget;
     const formData = new FormData(form);
     
-    // Google Apps Script와 가장 호환성이 좋은 URLSearchParams 형식으로 변환
     const searchParams = new URLSearchParams();
     searchParams.append("studentId", formData.get("studentId") as string);
     searchParams.append("name", formData.get("name") as string);
     searchParams.append("reflection", formData.get("reflection") as string);
 
     try {
-      await fetch(GOOGLE_SCRIPT_URL, {
-        method: "POST",
-        body: searchParams,
-        mode: "no-cors",
-      });
+      // Create a hidden iframe to submit the form to bypass CORS issues with Google Apps Script
+      const iframeName = "hidden_iframe_" + Date.now();
+      const iframe = document.createElement("iframe");
+      iframe.name = iframeName;
+      iframe.style.display = "none";
+      document.body.appendChild(iframe);
+
+      const tempForm = document.createElement("form");
+      tempForm.method = "POST";
+      tempForm.action = GOOGLE_SCRIPT_URL;
+      tempForm.target = iframeName;
+      
+      // Add inputs
+      for (const [key, value] of searchParams.entries()) {
+        const input = document.createElement("input");
+        input.type = "hidden";
+        input.name = key;
+        input.value = value;
+        tempForm.appendChild(input);
+      }
+
+      document.body.appendChild(tempForm);
+      tempForm.submit();
+
+      // Clean up
+      setTimeout(() => {
+        document.body.removeChild(tempForm);
+        document.body.removeChild(iframe);
+      }, 2000);
       
       setIsSuccess(true);
       form.reset();
       setTimeout(() => setIsSuccess(false), 5000);
     } catch (error) {
+      console.error(error);
       alert("제출 중 오류가 발생했습니다. 다시 시도해주세요.");
     } finally {
       setIsSubmitting(false);
